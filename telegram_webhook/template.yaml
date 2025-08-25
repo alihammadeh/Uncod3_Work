@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Telegram webhook -> DynamoDB (TrackedAccounts, Messages)
+
+Parameters:
+  BotToken:
+    Type: String
+  SecretToken:
+    Type: String
+  AdminIds:
+    Type: String
+    Default: ""
+  TableTrackedName:
+    Type: String
+    Default: TrackedAccounts
+  TableMessagesName:
+    Type: String
+    Default: Messages
+
+Resources:
+  TrackedAccounts:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableTrackedName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: chat_id
+          AttributeType: N
+        - AttributeName: user_id
+          AttributeType: N
+      KeySchema:
+        - AttributeName: chat_id
+          KeyType: HASH
+        - AttributeName: user_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: gsi_user
+          KeySchema:
+            - AttributeName: user_id
+              KeyType: HASH
+            - AttributeName: chat_id
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  Messages:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableMessagesName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: chat_id
+          AttributeType: N
+        - AttributeName: message_id
+          AttributeType: N
+        - AttributeName: pair
+          AttributeType: S
+        - AttributeName: date_unix
+          AttributeType: N
+      KeySchema:
+        - AttributeName: chat_id
+          KeyType: HASH
+        - AttributeName: message_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: gsi_pair_date
+          KeySchema:
+            - AttributeName: pair
+              KeyType: HASH
+            - AttributeName: date_unix
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      # Uncomment to enable TTL on 'ttl'
+      # TimeToLiveSpecification:
+      #   AttributeName: ttl
+      #   Enabled: true
+
+  WebhookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      CodeUri: .
+      MemorySize: 256
+      Timeout: 15
+      Environment:
+        Variables:
+          BOT_TOKEN: !Ref BotToken
+          SECRET_TOKEN: !Ref SecretToken
+          ADMIN_IDS: !Ref AdminIds
+          TABLE_TRACKED: !Ref TableTrackedName
+          TABLE_MESSAGES: !Ref TableMessagesName
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TableTrackedName
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TableMessagesName
+      Events:
+        Webhook:
+          Type: HttpApi
+          Properties:
+            Path: /webhook
+            Method: POST
+
+Outputs:
+  ApiEndpoint:
+    Description: "HTTP API base URL"
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"

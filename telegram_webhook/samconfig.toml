@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "telegram-webhook"
+resolve_s3 = true
+s3_prefix = "telegram-webhook"
+region = "ap-southeast-2"
+profile = "AdministratorAccess-393440569876"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "BotToken=\"8281008641:AAE1NbF-tOs3iuVDsM0UaB3tpjhlpKSHXEQ\" SecretToken=\"hQxZT5glSE0ZIGau2mrKyOqYdyOoM5NbXQ3E3IPbz0s\" AdminIds=\"\" TableTrackedName=\"TrackedAccounts\" TableMessagesName=\"Messages\""
+image_repositories = []
